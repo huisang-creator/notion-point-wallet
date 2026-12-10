@@ -225,6 +225,37 @@ def apply_styles() -> None:
             border-radius: 16px;
         }
         [data-testid="stMetricValue"] { color: #a3e6bd; }
+        /* 固定三欄，不因畫面縮放而換行 */
+.wallet-metrics {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100%;
+}
+
+.wallet-metric {
+    min-width: 0;
+    box-sizing: border-box;
+    background: #202124;
+    border: 1px solid #303238;
+    border-radius: 12px;
+    padding: 12px 9px;
+    overflow: hidden;
+}
+
+.wallet-metric-label {
+    color: #d4d4d8;
+    font-size: clamp(10px, 1.2vw, 13px);
+    white-space: nowrap;
+}
+
+.wallet-metric-value {
+    color: #a3e6bd;
+    font-size: clamp(17px, 2.5vw, 27px);
+    font-weight: 600;
+    margin-top: 7px;
+    white-space: nowrap;
+}
         div.stButton > button, div.stFormSubmitButton > button {
             border-radius: 12px;
             min-height: 46px;
@@ -259,11 +290,29 @@ def main() -> None:
         st.info("請確認 Streamlit Secrets 已設定 NOTION_TOKEN，且 Integration 已連接運動紀錄及點數總覽兩個資料庫。")
         return
 
-    st.markdown("### 目前點數")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("可用點數", f"{summary['balance']:g} P")
-    c2.metric("累積獲得", f"{summary['earned']:g} P")
-    c3.metric("已兌換", f"{summary['redeemed']:g} P")
+st.markdown("### 目前點數")
+
+st.markdown(
+    f"""
+    <div class="wallet-metrics">
+        <div class="wallet-metric">
+            <div class="wallet-metric-label">可用點數</div>
+            <div class="wallet-metric-value">{summary['balance']:g} P</div>
+        </div>
+
+        <div class="wallet-metric">
+            <div class="wallet-metric-label">累積獲得</div>
+            <div class="wallet-metric-value">{summary['earned']:g} P</div>
+        </div>
+
+        <div class="wallet-metric">
+            <div class="wallet-metric-label">已兌換</div>
+            <div class="wallet-metric-value">{summary['redeemed']:g} P</div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
     st.divider()
     st.markdown("### 兌換點數")
