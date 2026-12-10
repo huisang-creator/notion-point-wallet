@@ -93,4 +93,3 @@ def query_all_rows(data_source_id: str, property_names: list[str], body: dict | 
             data = response.json()
         except ValueError:
             data = {}
-        if not response.ok:
