@@ -1,3 +1,35 @@
+import math
+
+import requests
+import streamlit as st
+
+st.set_page_config(
+    page_title="個人點數錢包",
+    page_icon="💰",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+NOTION_API_BASE = "https://api.notion.com/v1"
+NOTION_VERSION = "2026-03-11"
+
+# Database IDs and property names configured for this Notion workspace.
+EXERCISE_DATABASE_ID = "432aedf75b7480a8a1e6e10389d276e4"
+WALLET_DATABASE_ID = "048aedf75b7482368994815762fdc8fd"
+EXERCISE_POINTS_PROPERTY = "點數"
+WALLET_TITLE_PROPERTY = "名稱"
+WALLET_TITLE_VALUE = "我的點數"
+WALLET_REDEEMED_PROPERTY = "已兌換點數"
+
+
+def get_secret(name: str) -> str:
+    try:
+        value = st.secrets[name]
+    except Exception:
+        value = ""
+    return str(value).strip()
+
+
 def notion_request(path: str, method: str = "GET", payload: dict | None = None) -> dict:
     token = get_secret("NOTION_TOKEN")
     if not token:
@@ -62,99 +94,3 @@ def query_all_rows(data_source_id: str, property_names: list[str], body: dict | 
         except ValueError:
             data = {}
         if not response.ok:
-            message = data.get("message") or data.get("code") or f"HTTP {response.status_code}"
-            raise RuntimeError(f"讀取 Notion 資料庫失敗：{message}")
-
-        rows.extend(data.get("results", []))
-        if not data.get("has_more"):
-            break
-        cursor = data.get("next_cursor")
-        if not cursor:
-            break
-    return rows
-
-
-def number_from_property(prop: dict | None, name: str) -> float:
-    if not prop:
-        raise RuntimeError(f"找不到 Notion 欄位「{name}」，請確認欄位名稱及 Integration 權限。")
-
-    prop_type = prop.get("type")
-    if prop_type == "number":
-        return float(prop.get("number") or 0)
-    if prop_type == "formula":
-        formula = prop.get("formula") or {}
-        if formula.get("type") == "number":
-            return float(formula.get("number") or 0)
-    if prop_type == "rollup":
-        rollup = prop.get("rollup") or {}
-        if rollup.get("type") == "number":
-            return float(rollup.get("number") or 0)
-        if rollup.get("type") == "array":
-            return sum(number_from_property(item, name) for item in rollup.get("array", []))
-
-    raise RuntimeError(f"Notion 欄位「{name}」必須是數字、數字 Formula 或 Rollup。")
-
-
-def get_earned_points() -> float:
-    source_id = get_data_source_id(EXERCISE_DATABASE_ID, "運動紀錄")
-    rows = query_all_rows(source_id, [EXERCISE_POINTS_PROPERTY])
-    total = sum(
-        number_from_property(
-            row.get("properties", {}).get(EXERCISE_POINTS_PROPERTY),
-            EXERCISE_POINTS_PROPERTY,
-        )
-        for row in rows
-    )
-    return round(total, 2)
-
-
-def get_wallet_page() -> tuple[str, float]:
-    source_id = get_data_source_id(WALLET_DATABASE_ID, "點數總覽")
-    rows = query_all_rows(
-        source_id,
-        [WALLET_TITLE_PROPERTY, WALLET_REDEEMED_PROPERTY],
-        {
-            "filter": {
-                "property": WALLET_TITLE_PROPERTY,
-                "title": {"equals": WALLET_TITLE_VALUE},
-            }
-        },
-    )
-    if not rows:
-        raise RuntimeError(f"在點數總覽找不到「{WALLET_TITLE_VALUE}」頁面。")
-    if len(rows) > 1:
-        raise RuntimeError(f"點數總覽中有多筆「{WALLET_TITLE_VALUE}」，請保留唯一一筆。")
-
-    page = rows[0]
-    redeemed = number_from_property(
-        page.get("properties", {}).get(WALLET_REDEEMED_PROPERTY),
-        WALLET_REDEEMED_PROPERTY,
-    )
-    return page["id"], round(redeemed, 2)
-
-
-def get_summary() -> dict[str, float | str]:
-    earned = get_earned_points()
-    page_id, redeemed = get_wallet_page()
-    return {
-        "page_id": page_id,
-        "earned": earned,
-        "redeemed": redeemed,
-        "balance": round(earned - redeemed, 2),
-    }
-
-
-def redeem_points(amount: int) -> dict[str, float]:
-    # Re-read the latest balance immediately before updating Notion.
-    summary = get_summary()
-    if amount <= 0:
-        raise ValueError("請輸入大於 0 的整數。")
-    if amount > summary["balance"]:
-        raise ValueError(f"點數不足，目前可用點數為 {summary['balance']:g} 點。")
-
-    new_redeemed = round(float(summary["redeemed"]) + amount, 2)
-    notion_request(
-        f"/pages/{summary['page_id']}",
-        method="PATCH",
-        payload={"properties": {WALLET_REDEEMED_PROPERTY: {"number": new_redeemed}}},
-    )
