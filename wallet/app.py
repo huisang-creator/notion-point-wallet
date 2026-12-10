@@ -274,9 +274,6 @@ def apply_styles() -> None:
 def main() -> None:
     apply_styles()
 
-    st.markdown("<div class='wallet-kicker'>PERSONAL ACHIEVEMENT</div>", unsafe_allow_html=True)
-    st.title("💰 點數錢包")
-
     try:
         summary = get_summary()
     except Exception as exc:
