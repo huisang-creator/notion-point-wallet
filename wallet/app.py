@@ -260,10 +260,10 @@ def main() -> None:
         return
 
     st.markdown("### 目前點數")
-    st.metric("可用點數", f"{summary['balance']:g} P")
-    c1, c2 = st.columns(2)
-    c1.metric("累積獲得", f"{summary['earned']:g} P")
-    c2.metric("已兌換", f"{summary['redeemed']:g} P")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("可用點數", f"{summary['balance']:g} P")
+    c2.metric("累積獲得", f"{summary['earned']:g} P")
+    c3.metric("已兌換", f"{summary['redeemed']:g} P")
 
     st.divider()
     st.markdown("### 兌換點數")
